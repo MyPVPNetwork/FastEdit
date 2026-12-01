@@ -194,9 +194,13 @@ public class EditEngine {
     public void replayStreaming(Level level, List<UndoBuffer.Entry> entries, boolean forward,
                                 Consumer<Long> onDone, Consumer<Throwable> onError) {
         final int[] next = {0};
+        for (UndoBuffer.Entry e : entries) e.retain();
         Segmenter seg = (es, max) -> {
             if (next[0] >= entries.size()) return false;
-            for (BlockChange c : entries.get(next[0]++).load()) {
+            UndoBuffer.Entry entry = entries.get(next[0]++);
+            List<BlockChange> loaded;
+            try { loaded = entry.load(); } finally { entry.release(); }
+            for (BlockChange c : loaded) {
                 BlockState target = forward ? c.target : c.previous;
                 if (target == null) continue;
                 BlockState l1 = forward ? c.layer1 : (c.prevLayer1 != null ? c.prevLayer1 : AIR);
@@ -204,7 +208,12 @@ public class EditEngine {
             }
             return next[0] < entries.size();
         };
-        submitStreaming(level, seg, onDone, onError, null);
+        Consumer<Throwable> releaseRest = t -> {
+            for (int i = next[0]; i < entries.size(); i++) entries.get(i).release();
+            next[0] = entries.size();
+            if (onError != null) onError.accept(t);
+        };
+        submitStreaming(level, seg, onDone, releaseRest, null);
     }
 
     public void replay(Level level, List<BlockChange> changes, boolean forward, Consumer<Integer> onDone) {

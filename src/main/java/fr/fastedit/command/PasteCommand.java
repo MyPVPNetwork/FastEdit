@@ -82,7 +82,7 @@ public class PasteCommand extends FeCommand {
             n -> {
                 UnknownBlocks.flush();
                 // Banners, beds, signs, pots, chests, ... need block entities on Bedrock.
-                fr.fastedit.clipboard.BlockEntities.place(level, clip, anchor.x(), anchor.y(), anchor.z());
+                fr.fastedit.clipboard.BlockEntities.place(level, clip, anchor.x(), anchor.y(), anchor.z(), onlyAir);
                 int u = clip.unknownCount();
                 String suffix = u > 0 ? " §7(§e" + u + " placeholders§7)" : "";
                 p.sendMessage("§dFastEdit §7| pasted §f" + n + "§7 blocks."

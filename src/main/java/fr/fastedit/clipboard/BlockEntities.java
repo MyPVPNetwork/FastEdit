@@ -40,7 +40,7 @@ public final class BlockEntities {
     private BlockEntities() {}
 
     /** Creates block entities for a pasted clipboard; returns how many were made. Main thread only. */
-    public static int place(Level level, Clipboard clip, int anchorX, int anchorY, int anchorZ) {
+    public static int place(Level level, Clipboard clip, int anchorX, int anchorY, int anchorZ, boolean keepExisting) {
         if (!clip.hasBlockEntities()) return 0;
         var off = clip.offset();
         int[] made = {0};
@@ -50,7 +50,7 @@ public final class BlockEntities {
             int wz = anchorZ + z - off.z();
             if (!level.isYInRange(wy)) return;
             try {
-                if (restore(level.getBlock(wx, wy, wz), data)) made[0]++;
+                if (restore(level.getBlock(wx, wy, wz), data, keepExisting)) made[0]++;
             } catch (Throwable ignored) {
                 // One odd block entity must not stop the rest.
             }
@@ -58,12 +58,14 @@ public final class BlockEntities {
         return made[0];
     }
 
-    private static boolean restore(Block block, Clipboard.BlockEntityData data) {
+    private static boolean restore(Block block, Clipboard.BlockEntityData data, boolean keepExisting) {
         if (!(block instanceof BlockEntityHolder<?> holder)) return false;
         String javaId = data.javaId().startsWith("minecraft:") ? data.javaId().substring(10) : data.javaId();
         RawNbt.Map nbt = data.data();
 
         BlockEntity existing = holder.getBlockEntity();
+        // -onlyair skips cells that already had a block, so their block entity is not ours to replace.
+        if (existing != null && keepExisting) return false;
         if (existing != null) existing.close();
 
         CompoundTag initial = new CompoundTag();

@@ -43,6 +43,8 @@ public final class UndoBuffer {
         private final long txn;
         private final int count;
         private final CompletableFuture<Path> file;
+        private int readers;
+        private boolean doomed;
 
         Entry(String levelName, long txn, int count, CompletableFuture<Path> file) {
             this.levelName = levelName;
@@ -59,7 +61,28 @@ public final class UndoBuffer {
             return read(file.join(), count);
         }
 
+        /** Keeps the file while a replay may still read it (an edit finishing meanwhile drops redo files). */
+        public synchronized void retain() { readers++; }
+
+        public void release() {
+            boolean deleteNow;
+            synchronized (this) {
+                readers--;
+                deleteNow = readers <= 0 && doomed;
+            }
+            if (deleteNow) deleteFile();
+        }
+
         void delete() {
+            boolean deleteNow;
+            synchronized (this) {
+                doomed = true;
+                deleteNow = readers <= 0;
+            }
+            if (deleteNow) deleteFile();
+        }
+
+        private void deleteFile() {
             file.thenAccept(path -> {
                 try { Files.deleteIfExists(path); } catch (IOException ignored) {}
             });

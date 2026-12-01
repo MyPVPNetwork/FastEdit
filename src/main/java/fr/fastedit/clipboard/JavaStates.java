@@ -28,8 +28,15 @@ public final class JavaStates {
         // mapping uses). Prefer it: it covers banners, fences, walls, leaves and
         // every state property, where the hand-written candidates below only
         // know the common blocks and fall back to placeholders.
-        BlockState mapped = fromPnxMapping(javaId, jp);
+        BlockState mapped = fromPnxMapping(javaId, jp, false);
         if (mapped != null) return mapped;
+        BlockState fromCandidates = fromCandidates(javaId, jp);
+        if (fromCandidates != null) return fromCandidates;
+        // Last resort: same block, default state (better than a placeholder).
+        return fromPnxMapping(javaId, jp, true);
+    }
+
+    private static BlockState fromCandidates(String javaId, Map<String, String> jp) {
         for (String cand : candidates(javaId, jp)) {
             // Only attempt ids the live registry actually has, so a wrong
             // guess is skipped instead of mis-placing a block.
@@ -40,7 +47,7 @@ public final class JavaStates {
         return null;
     }
 
-    private static BlockState fromPnxMapping(String javaId, Map<String, String> jp) {
+    private static BlockState fromPnxMapping(String javaId, Map<String, String> jp, boolean idOnlyFallback) {
         try {
             String id = javaId.contains(":") ? javaId : "minecraft:" + javaId;
             StringBuilder full = new StringBuilder(id);
@@ -62,6 +69,7 @@ public final class JavaStates {
             noWater.setEqualsIgnoreWaterlogged(true);
             BlockState dry = mappings.getPNXBlock(noWater);
             if (dry != null) return dry;
+            if (!idOnlyFallback) return null;
             var idOnly = new org.powernukkitx.registry.mappings.JeBlockState(state);
             idOnly.setEqualsIgnoreAttributes(true);
             return mappings.getPNXBlock(idOnly);
