@@ -24,6 +24,12 @@ public final class JavaStates {
     private JavaStates() {}
 
     public static BlockState resolve(String javaId, Map<String, String> jp) {
+        // PNX ships a full Java→Bedrock block-state table (the one its own JE
+        // mapping uses). Prefer it: it covers banners, fences, walls, leaves and
+        // every state property, where the hand-written candidates below only
+        // know the common blocks and fall back to placeholders.
+        BlockState mapped = fromPnxMapping(javaId, jp);
+        if (mapped != null) return mapped;
         for (String cand : candidates(javaId, jp)) {
             // Only attempt ids the live registry actually has, so a wrong
             // guess is skipped instead of mis-placing a block.
@@ -32,6 +38,37 @@ public final class JavaStates {
             if (st != null) return st;
         }
         return null;
+    }
+
+    private static BlockState fromPnxMapping(String javaId, Map<String, String> jp) {
+        try {
+            String id = javaId.contains(":") ? javaId : "minecraft:" + javaId;
+            StringBuilder full = new StringBuilder(id);
+            if (jp != null && !jp.isEmpty()) {
+                full.append('[');
+                boolean first = true;
+                for (Map.Entry<String, String> e : new java.util.TreeMap<>(jp).entrySet()) {
+                    if (!first) full.append(',');
+                    full.append(e.getKey()).append('=').append(e.getValue());
+                    first = false;
+                }
+                full.append(']');
+            }
+            String state = full.toString();
+            var mappings = org.powernukkitx.registry.mappings.MappingRegistries.BLOCKS;
+            BlockState exact = mappings.getPNXBlock(new org.powernukkitx.registry.mappings.JeBlockState(state));
+            if (exact != null) return exact;
+            var noWater = new org.powernukkitx.registry.mappings.JeBlockState(state);
+            noWater.setEqualsIgnoreWaterlogged(true);
+            BlockState dry = mappings.getPNXBlock(noWater);
+            if (dry != null) return dry;
+            var idOnly = new org.powernukkitx.registry.mappings.JeBlockState(state);
+            idOnly.setEqualsIgnoreAttributes(true);
+            return mappings.getPNXBlock(idOnly);
+        } catch (Throwable t) {
+            // Missing registry (older PNX) or an unparsable state: use the candidates.
+            return null;
+        }
     }
 
     /** Ordered Bedrock-id candidates for a Java id (most specific first). */
