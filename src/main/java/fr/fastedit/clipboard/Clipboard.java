@@ -15,8 +15,15 @@ public class Clipboard {
     private final Map<Integer, String> originals = new HashMap<>();
     /** Sparse layer-1 (waterlog) states, only for the few cells that need it. */
     private final Map<Integer, BlockState> liquid = new HashMap<>();
-    /** Banner base colours (Java colour names) by cell. Bedrock keeps the colour in the block entity, not the block. */
-    private final Map<Integer, String> bannerColors = new HashMap<>();
+    /**
+     * Cells that need a block entity on Bedrock, with the Java block id and the
+     * Java block-entity data (may be empty). Bedrock keeps banner and bed colours,
+     * sign text, pot plants and container items in block entities, which a
+     * direct chunk write does not create.
+     */
+    private final Map<Integer, BlockEntityData> blockEntities = new HashMap<>();
+
+    public record BlockEntityData(String javaId, RawNbt.Map data) {}
     private Vec3 offset;
 
     public Clipboard(int width, int height, int length) {
@@ -53,16 +60,16 @@ public class Clipboard {
     }
     public BlockState liquid(int x, int y, int z) { return liquid.get(index(x, y, z)); }
 
-    public void setBannerColor(int x, int y, int z, String color) {
-        if (color == null) bannerColors.remove(index(x, y, z));
-        else bannerColors.put(index(x, y, z), color);
+    public void setBlockEntity(int x, int y, int z, BlockEntityData data) {
+        if (data == null) blockEntities.remove(index(x, y, z));
+        else blockEntities.put(index(x, y, z), data);
     }
-    public String bannerColor(int x, int y, int z) { return bannerColors.get(index(x, y, z)); }
-    public boolean hasBanners() { return !bannerColors.isEmpty(); }
+    public BlockEntityData blockEntity(int x, int y, int z) { return blockEntities.get(index(x, y, z)); }
+    public boolean hasBlockEntities() { return !blockEntities.isEmpty(); }
 
-    /** Visits every cell that has a banner colour, with its clipboard coordinates. */
-    public void forEachBanner(BannerVisitor visitor) {
-        for (Map.Entry<Integer, String> e : bannerColors.entrySet()) {
+    /** Visits every cell that needs a block entity, with its clipboard coordinates. */
+    public void forEachBlockEntity(BlockEntityVisitor visitor) {
+        for (Map.Entry<Integer, BlockEntityData> e : blockEntities.entrySet()) {
             int i = e.getKey();
             int x = i % width;
             int z = (i / width) % length;
@@ -71,7 +78,7 @@ public class Clipboard {
         }
     }
 
-    public interface BannerVisitor { void visit(int x, int y, int z, String color); }
+    public interface BlockEntityVisitor { void visit(int x, int y, int z, BlockEntityData data); }
 
     public BlockState getOrAir(int x, int y, int z) {
         BlockState s = get(x, y, z);
@@ -90,8 +97,8 @@ public class Clipboard {
                     rotated.set(length - 1 - z, y, x, get(x, y, z));
                     String orig = original(x, y, z);
                     if (orig != null) rotated.setOriginal(length - 1 - z, y, x, orig);
-                    String banner = bannerColor(x, y, z);
-                    if (banner != null) rotated.setBannerColor(length - 1 - z, y, x, banner);
+                    BlockEntityData be = blockEntity(x, y, z);
+                    if (be != null) rotated.setBlockEntity(length - 1 - z, y, x, be);
                 }
         Vec3 off = offset();
         rotated.setOffset(new Vec3(length - 1 - off.z(), off.y(), off.x()));
@@ -109,8 +116,8 @@ public class Clipboard {
                     out.set(nx, ny, nz, get(x, y, z));
                     String orig = original(x, y, z);
                     if (orig != null) out.setOriginal(nx, ny, nz, orig);
-                    String banner = bannerColor(x, y, z);
-                    if (banner != null) out.setBannerColor(nx, ny, nz, banner);
+                    BlockEntityData be = blockEntity(x, y, z);
+                    if (be != null) out.setBlockEntity(nx, ny, nz, be);
                 }
         Vec3 off = offset();
         int ox = axis == 'x' ? width  - 1 - off.x() : off.x();

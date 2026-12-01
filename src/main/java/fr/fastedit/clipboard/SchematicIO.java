@@ -148,7 +148,9 @@ public final class SchematicIO {
         String[] unknowns = new String[states.length];
         boolean[] waterlogged = new boolean[states.length];
         buildPalette(palette, states, unknowns, waterlogged);
-        String[] bannerColors = bannerColors(palette, states.length);
+        String[] javaIds = javaIds(palette, states.length);
+        boolean[] needsEntity = needsEntity(states, javaIds);
+        java.util.Map<Long, RawNbt.Map> entityData = javaBlockEntities(blocks != null ? blocks : schem);
 
         Clipboard clip = new Clipboard(w, h, l);
         clip.setOffset(spongeOffset(schem));
@@ -176,24 +178,54 @@ public final class SchematicIO {
             if (value >= 0 && value < waterlogged.length && waterlogged[value]) {
                 clip.setLiquid(x, y, z, Blocks.water());
             }
-            if (value >= 0 && value < bannerColors.length && bannerColors[value] != null) {
-                clip.setBannerColor(x, y, z, bannerColors[value]);
+            RawNbt.Map beData = entityData.isEmpty() ? null : entityData.get(cellKey(x, y, z));
+            if (beData != null || (value >= 0 && value < needsEntity.length && needsEntity[value])) {
+                String javaId = value >= 0 && value < javaIds.length ? javaIds[value] : "";
+                clip.setBlockEntity(x, y, z, new Clipboard.BlockEntityData(javaId, beData != null ? beData : new RawNbt.Map()));
             }
             i++;
         }
         return clip;
     }
 
-    /** Java banners carry their base colour in the block id (red_wall_banner); Bedrock needs it in a block entity. */
-    private static String[] bannerColors(RawNbt.Map palette, int size) {
+    private static String[] javaIds(RawNbt.Map palette, int size) {
         String[] out = new String[size];
         for (Map.Entry<String, Object> e : palette.entrySet()) {
             int idx = e.getValue() instanceof Number n ? n.intValue() : -1;
-            if (idx < 0 || idx >= size) continue;
-            String id = stripState(e.getKey());
-            if (id.startsWith("minecraft:")) id = id.substring(10);
-            String suffix = id.endsWith("_wall_banner") ? "_wall_banner" : id.endsWith("_banner") ? "_banner" : null;
-            if (suffix != null) out[idx] = id.substring(0, id.length() - suffix.length());
+            if (idx >= 0 && idx < size) out[idx] = stripState(e.getKey());
+        }
+        return out;
+    }
+
+    /** Palette entries whose Bedrock block needs a block entity (banners, beds, pots, chests, signs, ...). */
+    private static boolean[] needsEntity(BlockState[] states, String[] javaIds) {
+        boolean[] out = new boolean[states.length];
+        for (int i = 0; i < states.length; i++) {
+            if (states[i] == null) continue;
+            try {
+                out[i] = states[i].toBlock() instanceof org.powernukkitx.block.BlockEntityHolder<?>;
+            } catch (Throwable ignored) {
+                out[i] = false;
+            }
+        }
+        return out;
+    }
+
+    private static long cellKey(int x, int y, int z) {
+        return ((long) (x & 0x1FFFFF) << 42) | ((long) (y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
+    }
+
+    /** Sponge v3 BlockEntities: {Id, Pos:[x,y,z], Data:{...}} keyed by their clipboard cell. */
+    private static java.util.Map<Long, RawNbt.Map> javaBlockEntities(RawNbt.Map container) {
+        java.util.Map<Long, RawNbt.Map> out = new java.util.HashMap<>();
+        Object list = container.get("BlockEntities");
+        if (!(list instanceof java.util.List<?> entries)) return out;
+        for (Object o : entries) {
+            if (!(o instanceof RawNbt.Map be)) continue;
+            int[] pos = be.getIntArray("Pos");
+            if (pos.length < 3) continue;
+            RawNbt.Map data = be.has("Data") ? be.getCompound("Data") : be;
+            out.put(cellKey(pos[0], pos[1], pos[2]), data);
         }
         return out;
     }
