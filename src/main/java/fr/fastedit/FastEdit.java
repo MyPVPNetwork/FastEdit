@@ -15,6 +15,7 @@ import fr.fastedit.command.InspectCommand;
 import fr.fastedit.command.MaskCommand;
 import fr.fastedit.command.MoveCommand;
 import fr.fastedit.command.OutlineCommand;
+import fr.fastedit.command.PasteOutlineCommand;
 import fr.fastedit.command.PasteCommand;
 import fr.fastedit.command.Pos1Command;
 import fr.fastedit.command.Pos2Command;
@@ -35,6 +36,7 @@ import fr.fastedit.clipboard.UnknownBlocks;
 import fr.fastedit.edit.EditEngine;
 import fr.fastedit.listener.CommandAliasListener;
 import fr.fastedit.listener.WandListener;
+import fr.fastedit.session.PasteOutline;
 import fr.fastedit.session.SelectionOutline;
 
 public class FastEdit extends PluginBase {
@@ -53,6 +55,7 @@ public class FastEdit extends PluginBase {
         try {
             EditEngine.boot(this);
             SelectionOutline.boot(this);
+            PasteOutline.boot(this);
             UnknownBlocks.load();
 
             PluginManager pm = getServer().getPluginManager();
@@ -65,6 +68,7 @@ public class FastEdit extends PluginBase {
             register(map, new Pos2Command());
             register(map, new SelCommand());
             register(map, new OutlineCommand());
+            register(map, new PasteOutlineCommand());
             register(map, new SizeCommand());
             register(map, new ExpandCommand());
             register(map, new ExpandRodCommand());
@@ -98,6 +102,7 @@ public class FastEdit extends PluginBase {
     @Override
     public void onDisable() {
         SelectionOutline.shutdown();
+        PasteOutline.shutdown();
     }
 
     private void safeRegister(PluginManager pm, org.powernukkitx.event.Listener listener) {

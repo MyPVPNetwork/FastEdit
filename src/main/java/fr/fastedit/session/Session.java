@@ -19,6 +19,7 @@ public class Session {
     private long lastToolUseMs;
     private String lastToolAction;
     private boolean outlineVisible = true;
+    private boolean pasteOutlineVisible = true;
 
     public Session(java.util.UUID owner) { this.owner = owner; }
 
@@ -42,6 +43,9 @@ public class Session {
 
     public boolean outlineVisible() { return outlineVisible; }
     public void setOutlineVisible(boolean visible) { this.outlineVisible = visible; }
+
+    public boolean pasteOutlineVisible() { return pasteOutlineVisible; }
+    public void setPasteOutlineVisible(boolean visible) { this.pasteOutlineVisible = visible; }
 
     public boolean hasSelection() { return level != null && pos1 != null && pos2 != null; }
 
