@@ -81,6 +81,8 @@ public class PasteCommand extends FeCommand {
         EditEngine.get().submitStreaming(level, seg,
             n -> {
                 UnknownBlocks.flush();
+                // The paste is done: hide the cyan box until the clipboard changes or //pasteoutline on.
+                session.setPasteOutlineVisible(false);
                 // Banners, beds, signs, pots, chests, ... need block entities on Bedrock.
                 fr.fastedit.clipboard.BlockEntities.place(level, clip, anchor.x(), anchor.y(), anchor.z(), onlyAir);
                 int u = clip.unknownCount();

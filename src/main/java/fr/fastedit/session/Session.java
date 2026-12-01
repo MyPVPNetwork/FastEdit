@@ -37,7 +37,8 @@ public class Session {
     public void setLevel(Level level)     { this.level = level; }
     public void setPos1(Level l, Vec3 v)  { this.level = l; this.pos1 = v; }
     public void setPos2(Level l, Vec3 v)  { this.level = l; this.pos2 = v; }
-    public void setClipboard(Clipboard c) { this.clipboard = c; }
+    /** A new clipboard shows its paste box again; it is hidden after a paste. */
+    public void setClipboard(Clipboard c) { this.clipboard = c; this.pasteOutlineVisible = true; }
     public void setLastBrushUseMs(long ms) { this.lastBrushUseMs = ms; }
     public void setLastTool(long ms, String action) { this.lastToolUseMs = ms; this.lastToolAction = action; }
 
