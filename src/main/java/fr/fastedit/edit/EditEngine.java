@@ -186,6 +186,27 @@ public class EditEngine {
         }
     }
 
+    /**
+     * Replays stored undo entries without holding them all in memory: each
+     * entry (one paste segment) is read from disk on the streaming thread and
+     * written in bounded slices per tick, like any streamed paste.
+     */
+    public void replayStreaming(Level level, List<UndoBuffer.Entry> entries, boolean forward,
+                                Consumer<Long> onDone, Consumer<Throwable> onError) {
+        final int[] next = {0};
+        Segmenter seg = (es, max) -> {
+            if (next[0] >= entries.size()) return false;
+            for (BlockChange c : entries.get(next[0]++).load()) {
+                BlockState target = forward ? c.target : c.previous;
+                if (target == null) continue;
+                BlockState l1 = forward ? c.layer1 : (c.prevLayer1 != null ? c.prevLayer1 : AIR);
+                es.plan(c.pos, target, l1);
+            }
+            return next[0] < entries.size();
+        };
+        submitStreaming(level, seg, onDone, onError, null);
+    }
+
     public void replay(Level level, List<BlockChange> changes, boolean forward, Consumer<Integer> onDone) {
         EditSession s = new EditSession(level, changes.size());
         for (BlockChange c : changes) {
@@ -332,7 +353,7 @@ public class EditEngine {
                 if (job.undoSink != null && job.applied > 0) {
                     List<BlockChange> kept = new ArrayList<>(job.applied);
                     for (BlockChange c : list) if (c.target != null) kept.add(c);
-                    job.undoSink.push(new UndoBuffer.Entry(lvl.getName(), kept, job.txn));
+                    job.undoSink.push(lvl.getName(), kept, job.txn);
                 }
                 if (job.ownsFinalize) finalizeChunks(lvl, job.touched, job.pin[0]);
                 if (job.onDone != null) {

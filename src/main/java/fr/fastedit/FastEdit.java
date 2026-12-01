@@ -53,6 +53,7 @@ public class FastEdit extends PluginBase {
     @Override
     public void onEnable() {
         try {
+            fr.fastedit.edit.UndoBuffer.init(new java.io.File(getDataFolder(), "undo").toPath());
             EditEngine.boot(this);
             SelectionOutline.boot(this);
             PasteOutline.boot(this);

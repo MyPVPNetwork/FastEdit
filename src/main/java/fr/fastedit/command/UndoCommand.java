@@ -21,11 +21,18 @@ public class UndoCommand extends FeCommand {
         for (int i = 0; i < times; i++) {
             List<UndoBuffer.Entry> group = session.undo().popUndoGroup();
             if (group.isEmpty()) break;
+            // Group by world, then stream each world's entries from disk.
+            java.util.Map<String, List<UndoBuffer.Entry>> byLevel = new java.util.LinkedHashMap<>();
             for (UndoBuffer.Entry e : group) {
-                Level level = Server.getInstance().getLevelByName(e.levelName());
+                byLevel.computeIfAbsent(e.levelName(), k -> new java.util.ArrayList<>()).add(e);
+                total += e.count();
+            }
+            for (var entry : byLevel.entrySet()) {
+                Level level = Server.getInstance().getLevelByName(entry.getKey());
                 if (level == null) continue;
-                EditEngine.get().replay(level, e.changes(), false, null);
-                total += e.changes().size();
+                EditEngine.get().replayStreaming(level, entry.getValue(), false,
+                    n -> p.sendMessage("§dFastEdit §7| done: §f" + n + "§7 blocks."),
+                    t -> p.sendMessage("§c[FastEdit] " + describe(t)));
             }
         }
         p.sendMessage("§dFastEdit §7| undoing §f" + total + "§7 blocks…");

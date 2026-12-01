@@ -17,6 +17,7 @@ public class PasteCommand extends FeCommand {
     /** Destination test for {@code -onlyair}: write only where the world is air. */
     private static final Mask AIR_HERE = Mask.parse("#air");
 
+
     public PasteCommand() { super("paste", "Paste your clipboard at your feet.");
         params(enm("flag", true, FLAGS), enm("flag2", true, FLAGS));
     }
