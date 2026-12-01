@@ -23,7 +23,21 @@ public class Clipboard {
      */
     private final Map<Integer, BlockEntityData> blockEntities = new HashMap<>();
 
-    public record BlockEntityData(String javaId, RawNbt.Map data) {}
+    /**
+     * Java ID and Java block-entity data (converted on paste), or a ready Bedrock
+     * block-entity tag (written as-is on paste). Exactly one of data / bedrock is used.
+     */
+    public record BlockEntityData(String javaId, RawNbt.Map data, org.powernukkitx.nbt.tag.CompoundTag bedrock) {
+        public BlockEntityData(String javaId, RawNbt.Map data) { this(javaId, data, null); }
+        public static BlockEntityData bedrock(org.powernukkitx.nbt.tag.CompoundTag tag) {
+            return new BlockEntityData("", new RawNbt.Map(), tag);
+        }
+    }
+
+    /** Bedrock entity tags (paintings, armor stands, ...) with Pos relative to the clipboard's min corner. */
+    private final java.util.List<org.powernukkitx.nbt.tag.CompoundTag> entities = new java.util.ArrayList<>();
+    public void addEntity(org.powernukkitx.nbt.tag.CompoundTag tag) { entities.add(tag); }
+    public java.util.List<org.powernukkitx.nbt.tag.CompoundTag> entities() { return entities; }
     private Vec3 offset;
 
     public Clipboard(int width, int height, int length) {

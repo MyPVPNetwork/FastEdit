@@ -59,6 +59,7 @@ public final class BlockEntities {
     }
 
     private static boolean restore(Block block, Clipboard.BlockEntityData data, boolean keepExisting) {
+        if (data.bedrock() != null) return restoreBedrock(block, data.bedrock(), keepExisting);
         if (!(block instanceof BlockEntityHolder<?> holder)) return false;
         String javaId = data.javaId().startsWith("minecraft:") ? data.javaId().substring(10) : data.javaId();
         RawNbt.Map nbt = data.data();
@@ -105,6 +106,62 @@ public final class BlockEntities {
 
         if (created instanceof org.powernukkitx.blockentity.BlockEntitySpawnable spawnable) spawnable.spawnToAll();
         return true;
+    }
+
+    /** Writes an already-Bedrock block-entity tag (e.g. converted by Chunker) at the block's position. */
+    private static boolean restoreBedrock(Block block, CompoundTag source, boolean keepExisting) {
+        String id = source.getString("id");
+        if (id == null || id.isEmpty()) return false;
+        BlockEntity existing = block.getLevel().getBlockEntity(block);
+        if (existing != null && keepExisting) return false;
+        if (existing != null) existing.close();
+        CompoundTag tag = source.copy();
+        tag.putInt("x", block.getFloorX()).putInt("y", block.getFloorY()).putInt("z", block.getFloorZ());
+        // Paired chests store their partner absolutely; keep the same relative offset.
+        if (tag.contains("pairx") && tag.contains("pairz")) {
+            tag.putInt("pairx", block.getFloorX() + tag.getInt("pairx") - source.getInt("x"));
+            tag.putInt("pairz", block.getFloorZ() + tag.getInt("pairz") - source.getInt("z"));
+        }
+        var chunk = block.getLevel().getChunk(block.getFloorX() >> 4, block.getFloorZ() >> 4, true);
+        if (chunk == null) return false;
+        BlockEntity created = BlockEntity.createBlockEntity(id, chunk, tag);
+        if (created == null) return false;
+        if (created instanceof org.powernukkitx.blockentity.BlockEntitySpawnable spawnable) spawnable.spawnToAll();
+        return true;
+    }
+
+    /** Spawns the clipboard's Bedrock entities; returns how many were made. Main thread only. */
+    public static int placeEntities(Level level, Clipboard clip, int anchorX, int anchorY, int anchorZ) {
+        if (clip.entities().isEmpty()) return 0;
+        var off = clip.offset();
+        int made = 0;
+        for (CompoundTag source : clip.entities()) {
+            try {
+                String id = source.getString("identifier");
+                if (id == null || id.isEmpty()) continue;
+                var pos = source.getList("Pos", org.powernukkitx.nbt.tag.FloatTag.class);
+                double px = pos.get(0).data + anchorX - off.x();
+                double py = pos.get(1).data + anchorY - off.y();
+                double pz = pos.get(2).data + anchorZ - off.z();
+                if (!level.isYInRange((int) Math.floor(py))) continue;
+                CompoundTag tag = source.copy();
+                tag.remove("UniqueID");
+                tag.putList("Pos", new org.powernukkitx.nbt.tag.ListTag<org.powernukkitx.nbt.tag.FloatTag>()
+                    .add(new org.powernukkitx.nbt.tag.FloatTag((float) px))
+                    .add(new org.powernukkitx.nbt.tag.FloatTag((float) py))
+                    .add(new org.powernukkitx.nbt.tag.FloatTag((float) pz)));
+                var chunk = level.getChunk((int) Math.floor(px) >> 4, (int) Math.floor(pz) >> 4, true);
+                if (chunk == null) continue;
+                var entity = org.powernukkitx.entity.Entity.createEntity(id, chunk, tag);
+                if (entity != null) {
+                    entity.spawnToAll();
+                    made++;
+                }
+            } catch (Throwable ignored) {
+                // Skip entities PNX cannot build.
+            }
+        }
+        return made;
     }
 
     private static String colorPrefix(String javaId) {
