@@ -148,6 +148,7 @@ public final class SchematicIO {
         String[] unknowns = new String[states.length];
         boolean[] waterlogged = new boolean[states.length];
         buildPalette(palette, states, unknowns, waterlogged);
+        String[] bannerColors = bannerColors(palette, states.length);
 
         Clipboard clip = new Clipboard(w, h, l);
         clip.setOffset(spongeOffset(schem));
@@ -175,9 +176,26 @@ public final class SchematicIO {
             if (value >= 0 && value < waterlogged.length && waterlogged[value]) {
                 clip.setLiquid(x, y, z, Blocks.water());
             }
+            if (value >= 0 && value < bannerColors.length && bannerColors[value] != null) {
+                clip.setBannerColor(x, y, z, bannerColors[value]);
+            }
             i++;
         }
         return clip;
+    }
+
+    /** Java banners carry their base colour in the block id (red_wall_banner); Bedrock needs it in a block entity. */
+    private static String[] bannerColors(RawNbt.Map palette, int size) {
+        String[] out = new String[size];
+        for (Map.Entry<String, Object> e : palette.entrySet()) {
+            int idx = e.getValue() instanceof Number n ? n.intValue() : -1;
+            if (idx < 0 || idx >= size) continue;
+            String id = stripState(e.getKey());
+            if (id.startsWith("minecraft:")) id = id.substring(10);
+            String suffix = id.endsWith("_wall_banner") ? "_wall_banner" : id.endsWith("_banner") ? "_banner" : null;
+            if (suffix != null) out[idx] = id.substring(0, id.length() - suffix.length());
+        }
+        return out;
     }
 
     private static Vec3 spongeOffset(RawNbt.Map schem) {

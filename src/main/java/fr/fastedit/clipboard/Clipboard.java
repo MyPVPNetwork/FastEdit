@@ -15,6 +15,8 @@ public class Clipboard {
     private final Map<Integer, String> originals = new HashMap<>();
     /** Sparse layer-1 (waterlog) states, only for the few cells that need it. */
     private final Map<Integer, BlockState> liquid = new HashMap<>();
+    /** Banner base colours (Java colour names) by cell. Bedrock keeps the colour in the block entity, not the block. */
+    private final Map<Integer, String> bannerColors = new HashMap<>();
     private Vec3 offset;
 
     public Clipboard(int width, int height, int length) {
@@ -51,6 +53,26 @@ public class Clipboard {
     }
     public BlockState liquid(int x, int y, int z) { return liquid.get(index(x, y, z)); }
 
+    public void setBannerColor(int x, int y, int z, String color) {
+        if (color == null) bannerColors.remove(index(x, y, z));
+        else bannerColors.put(index(x, y, z), color);
+    }
+    public String bannerColor(int x, int y, int z) { return bannerColors.get(index(x, y, z)); }
+    public boolean hasBanners() { return !bannerColors.isEmpty(); }
+
+    /** Visits every cell that has a banner colour, with its clipboard coordinates. */
+    public void forEachBanner(BannerVisitor visitor) {
+        for (Map.Entry<Integer, String> e : bannerColors.entrySet()) {
+            int i = e.getKey();
+            int x = i % width;
+            int z = (i / width) % length;
+            int y = i / (width * length);
+            visitor.visit(x, y, z, e.getValue());
+        }
+    }
+
+    public interface BannerVisitor { void visit(int x, int y, int z, String color); }
+
     public BlockState getOrAir(int x, int y, int z) {
         BlockState s = get(x, y, z);
         return s == null ? Blocks.air() : s;
@@ -68,6 +90,8 @@ public class Clipboard {
                     rotated.set(length - 1 - z, y, x, get(x, y, z));
                     String orig = original(x, y, z);
                     if (orig != null) rotated.setOriginal(length - 1 - z, y, x, orig);
+                    String banner = bannerColor(x, y, z);
+                    if (banner != null) rotated.setBannerColor(length - 1 - z, y, x, banner);
                 }
         Vec3 off = offset();
         rotated.setOffset(new Vec3(length - 1 - off.z(), off.y(), off.x()));
@@ -85,6 +109,8 @@ public class Clipboard {
                     out.set(nx, ny, nz, get(x, y, z));
                     String orig = original(x, y, z);
                     if (orig != null) out.setOriginal(nx, ny, nz, orig);
+                    String banner = bannerColor(x, y, z);
+                    if (banner != null) out.setBannerColor(nx, ny, nz, banner);
                 }
         Vec3 off = offset();
         int ox = axis == 'x' ? width  - 1 - off.x() : off.x();
