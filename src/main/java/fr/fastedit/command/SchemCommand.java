@@ -36,6 +36,8 @@ public class SchemCommand extends FeCommand {
                 }
                 require(c != null, "failed to load: " + name);
                 session.setClipboard(c);
+                // A loaded schematic is meant to be pasted: show where it would go.
+                session.setPasteOutlineVisible(true);
                 p.sendMessage("§dFastEdit §7| loaded §f" + name
                     + " §7(" + c.width() + "×" + c.height() + "×" + c.length() + ")");
             }

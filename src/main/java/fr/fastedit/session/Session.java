@@ -19,7 +19,7 @@ public class Session {
     private long lastToolUseMs;
     private String lastToolAction;
     private boolean outlineVisible = true;
-    private boolean pasteOutlineVisible = true;
+    private boolean pasteOutlineVisible = false;
 
     public Session(java.util.UUID owner) { this.owner = owner; }
 
@@ -37,8 +37,8 @@ public class Session {
     public void setLevel(Level level)     { this.level = level; }
     public void setPos1(Level l, Vec3 v)  { this.level = l; this.pos1 = v; }
     public void setPos2(Level l, Vec3 v)  { this.level = l; this.pos2 = v; }
-    /** A new clipboard shows its paste box again; it is hidden after a paste. */
-    public void setClipboard(Clipboard c) { this.clipboard = c; this.pasteOutlineVisible = true; }
+    /** Changing the clipboard keeps the paste box as it is; only loading a build to paste shows it. */
+    public void setClipboard(Clipboard c) { this.clipboard = c; }
     public void setLastBrushUseMs(long ms) { this.lastBrushUseMs = ms; }
     public void setLastTool(long ms, String action) { this.lastToolUseMs = ms; this.lastToolAction = action; }
 
@@ -55,8 +55,10 @@ public class Session {
         return new Region(pos1, pos2);
     }
 
+    /** Clears pos1/pos2 and hides the paste box, so //sel clear removes every box. */
     public void clearSelection() {
         pos1 = null;
         pos2 = null;
+        pasteOutlineVisible = false;
     }
 }
