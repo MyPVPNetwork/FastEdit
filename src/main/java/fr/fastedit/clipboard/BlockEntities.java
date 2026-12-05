@@ -39,6 +39,29 @@ public final class BlockEntities {
 
     private BlockEntities() {}
 
+    /**
+     * Stores the region's skull block entities in the clipboard as Bedrock NBT, so that
+     * //copy and //cut keep player-head data such as PlayerHeads skins. Other block
+     * entities are left as before. Returns how many were stored. Main thread only.
+     */
+    public static int copySkulls(Level level, fr.fastedit.math.Region r, Clipboard clip) {
+        int copied = 0;
+        for (int cx = r.min().x() >> 4; cx <= r.max().x() >> 4; cx++) {
+            for (int cz = r.min().z() >> 4; cz <= r.max().z() >> 4; cz++) {
+                if (!level.isChunkLoaded(cx, cz)) continue;
+                for (BlockEntity be : level.getChunkBlockEntities(cx, cz).values()) {
+                    if (!(be instanceof org.powernukkitx.blockentity.BlockEntitySkull) || be.closed) continue;
+                    int x = be.getFloorX() - r.min().x(), y = be.getFloorY() - r.min().y(), z = be.getFloorZ() - r.min().z();
+                    if (x < 0 || y < 0 || z < 0 || x >= r.width() || y >= r.height() || z >= r.length()) continue;
+                    be.saveNBT();
+                    clip.setBlockEntity(x, y, z, Clipboard.BlockEntityData.bedrock(be.getNbt().copy()));
+                    copied++;
+                }
+            }
+        }
+        return copied;
+    }
+
     /** Creates block entities for a pasted clipboard; returns how many were made. Main thread only. */
     public static int place(Level level, Clipboard clip, int anchorX, int anchorY, int anchorZ, boolean keepExisting) {
         if (!clip.hasBlockEntities()) return 0;

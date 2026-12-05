@@ -37,6 +37,7 @@ public class CutCommand extends FeCommand {
                     if (l1 != null && "minecraft:water".equals(l1.getIdentifier()))
                         clip.setLiquid(x, y, z, l1);
                 }
+        fr.fastedit.clipboard.BlockEntities.copySkulls(level, r, clip);
         session.setClipboard(clip);
 
         BlockState air = Blocks.air();
